@@ -8,25 +8,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import List
 
 from database.postgres_client import PostgresClient
+from database.split_sql import sql_statements
 
 logger = logging.getLogger(__name__)
 
 _MIGRATION = Path(__file__).resolve().parent / "migrations" / "ensure_embeddings_metadata.sql"
-
-
-def _sql_statements(sql_text: str) -> List[str]:
-    """Split migration file on semicolons (no dollar-quoted bodies in this file)."""
-    lines_out: List[str] = []
-    for line in sql_text.splitlines():
-        if line.strip().startswith("--"):
-            continue
-        lines_out.append(line)
-    blob = "\n".join(lines_out)
-    parts = [p.strip() for p in blob.split(";")]
-    return [p for p in parts if p]
 
 
 def apply_embeddings_metadata_schema(db: PostgresClient) -> bool:
@@ -37,7 +25,7 @@ def apply_embeddings_metadata_schema(db: PostgresClient) -> bool:
         logger.error("Migration file missing: %s", _MIGRATION)
         return False
     sql_text = _MIGRATION.read_text(encoding="utf-8")
-    statements = _sql_statements(sql_text)
+    statements = sql_statements(sql_text)
     for i, stmt in enumerate(statements, 1):
         try:
             db.execute_update(stmt)
